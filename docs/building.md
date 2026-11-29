@@ -74,6 +74,12 @@ sha256sum build/*   # each one should match the same file inside the release tar
 
 A build on the host with a different compiler works but won't match. Releases up to v1.1.2 were built before this image existed and can't be rebuilt this way.
 
+## Tests
+
+```bash
+make test       # packet-filter test for tap_bridge; safe next to a running session
+```
+
 ## Building the AppImage
 
 ```bash

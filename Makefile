@@ -161,6 +161,15 @@ check-build-artifacts:
 	done
 	@if [ ! -f "$(BUILD)/rvpn_filter_ui" ]; then echo "[!] rvpn_filter_ui not found — will be skipped"; fi
 
+# Packet-filter test: runs tap_bridge in a throwaway user, network and mount namespace
+# with its own /tmp, so it needs no Wine or sudo and does not touch a running session.
+# CI runners that block unprivileged user namespaces use: make test UNSHARE="sudo unshare -nm"
+UNSHARE = unshare -Urnm
+
+test: $(BUILD)/tap_bridge
+	$(UNSHARE) sh -c 'mount -t tmpfs tmpfs /tmp && \
+	    exec python3 -I tests/filter_bridge_test.py $(BUILD)/tap_bridge'
+
 clean:
 	rm -rf $(BUILD)
 
@@ -179,4 +188,4 @@ docker-build: docker-image
 docker-appimage: docker-image
 	$(DOCKER_RUN) ./packaging/build-appimage.sh
 
-.PHONY: all check-deps check-build-artifacts clean install-deps install-datacenter-deps appimage post-build docker-image docker-build docker-appimage
+.PHONY: all check-deps check-build-artifacts clean install-deps install-datacenter-deps appimage post-build test docker-image docker-build docker-appimage

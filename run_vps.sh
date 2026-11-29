@@ -8,6 +8,7 @@ DIR="$(cd "$(dirname "$0")" && pwd)"
 
 # Shared diagnostics/health library (colors, check_*, dump_diagnostics).
 source "$DIR/lib.sh"
+filter_state_init
 
 export WINEPREFIX="$DIR/wineprefix"
 RADMIN="$WINEPREFIX/drive_c/Program Files (x86)/Radmin VPN"
@@ -46,7 +47,8 @@ cleanup() {
     [ -n "$BRIDGE_PID" ] && kill "$BRIDGE_PID" 2>/dev/null || true
     [ -n "$RELAY_PID" ] && kill "$RELAY_PID" 2>/dev/null || true
     sudo ip link delete "$TAP_DEV" 2>/dev/null || true
-    rm -f "$CMD_FILE" "${CMD_FILE}.proc" /tmp/rvpn_b2d /tmp/rvpn_d2b_high /tmp/rvpn_d2b_low /tmp/rvpn_mac /tmp/rvpn_filters.json
+    rm -f "$CMD_FILE" "${CMD_FILE}.proc" /tmp/rvpn_b2d /tmp/rvpn_d2b_high /tmp/rvpn_d2b_low /tmp/rvpn_mac
+    filter_state_cleanup
     say "Done"
 }
 trap cleanup EXIT
@@ -137,6 +139,9 @@ sudo sysctl -w "net.ipv4.conf.$TAP_DEV.accept_local=1" >/dev/null 2>&1 || true
 # Manually join Minecraft LAN multicast group to trigger IGMP membership reports
 sudo ip maddr add 224.0.2.60 dev "$TAP_DEV" 2>/dev/null || true
 good "TAP $TAP_DEV created (MAC=$ADAPTER_MAC)"
+
+OLD_RULES="$(legacy_filter_rules_clear)"
+[ "${OLD_RULES:-0}" -eq 0 ] || good "Removed $OLD_RULES leftover rvpn-filter iptables rule(s) from an older version"
 
 # 6. Start tap_bridge
 say "Starting tap_bridge..."
