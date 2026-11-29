@@ -161,11 +161,10 @@ check-build-artifacts:
 	done
 	@if [ ! -f "$(BUILD)/rvpn_filter_ui" ]; then echo "[!] rvpn_filter_ui not found — will be skipped"; fi
 
-# Packet-filter test: runs tap_bridge in a throwaway namespace, no Wine or sudo needed.
-# It shares the fixed /tmp/rvpn_* FIFO paths with a live session, so refuse to run next to one.
+# Packet-filter test: runs tap_bridge in a throwaway user, network and mount namespace
+# with its own /tmp, so it needs no Wine or sudo and does not touch a running session.
 test: $(BUILD)/tap_bridge
-	@! pgrep -x tap_bridge >/dev/null || { echo "A Radmin session is running; stop it first (the test reuses its /tmp/rvpn_* FIFOs)"; exit 1; }
-	unshare -Urn python3 -I tests/filter_bridge_test.py $(BUILD)/tap_bridge
+	unshare -Urnm sh -c 'mount -t tmpfs tmpfs /tmp && exec python3 -I tests/filter_bridge_test.py $(BUILD)/tap_bridge'
 
 clean:
 	rm -rf $(BUILD)

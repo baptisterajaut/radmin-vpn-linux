@@ -77,7 +77,7 @@ A build on the host with a different compiler works but won't match. Releases up
 ## Tests
 
 ```bash
-make test       # packet-filter test for tap_bridge; stop any running session first
+make test       # packet-filter test for tap_bridge; safe next to a running session
 ```
 
 ## Building the AppImage

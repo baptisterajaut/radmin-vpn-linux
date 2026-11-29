@@ -5,11 +5,12 @@ tap_bridge enforces the IP, MAC and UDP:4445 filters on its own. This test plays
 the Wine driver over the FIFOs and a host UDP socket on the TAP, so it shows the
 filters work end to end without any firewall rule.
 
-Run it in a throwaway user + network namespace (nothing touches the real host):
+Run it in a throwaway user, network and mount namespace (nothing touches the real host):
 
-    unshare -Urn python3 -I tests/filter_bridge_test.py build/tap_bridge
+    make test
 
-It uses the fixed /tmp/rvpn_* FIFO paths, so stop any running Radmin session first.
+tap_bridge uses the fixed /tmp/rvpn_* FIFO paths, so the namespace gets its own /tmp and
+the test can run next to a live Radmin session.
 """
 import json
 import os
@@ -161,7 +162,7 @@ def main():
         sys.exit(__doc__)
     binary = os.path.abspath(sys.argv[1])
     if os.getuid() != 0:
-        sys.exit("run inside: unshare -Urn python3 -I tests/filter_bridge_test.py <tap_bridge>")
+        sys.exit("run it with: make test")
     sh("ip", "tuntap", "add", "dev", TAP, "mode", "tap")
     sh("ip", "addr", "add", HOST_IP + "/8", "dev", TAP)
     sh("ip", "link", "set", TAP, "up")
