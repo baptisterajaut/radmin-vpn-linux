@@ -306,8 +306,7 @@ printf '%b' "$(echo "$ADAPTER_MAC" | sed 's/://g; s/../\\x&/g')" > /tmp/rvpn_mac
 say "Creating TAP device..."
 sudo modprobe tun 2>/dev/null || true
 sudo ip link delete "$TAP_DEV" 2>/dev/null || true
-sudo ip tuntap add dev "$TAP_DEV" mode tap user "$(whoami)"
-sudo ip link set "$TAP_DEV" address "$ADAPTER_MAC"
+tap_create "$TAP_DEV" "$ADAPTER_MAC"
 sudo ip link set "$TAP_DEV" up
 # Enable multicast support for IGMP/Minecraft LAN
 sudo ip link set "$TAP_DEV" multicast on

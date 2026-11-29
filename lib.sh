@@ -197,6 +197,22 @@ netsh_relay() {   # $1 = command file, $2 = TAP device, $3 = poll interval (s)
     done
 }
 
+# ---- TAP device ----
+# Creates the TAP and gives it Radmin's MAC. udev's 99-default.link
+# (MACAddressPolicy=persistent) rewrites the MAC of a new interface; when it runs
+# after our `ip link set address`, the TAP keeps a MAC Radmin doesn't use and the
+# kernel drops every peer frame as not-for-us (#39). Settling the udev queue first
+# lets udev finish before we set ours.
+tap_create() {   # $1 = TAP device, $2 = MAC
+    sudo ip tuntap add dev "$1" mode tap user "$(whoami)" \
+        || die "Cannot create $1 (tun module unavailable?). After a kernel update, reboot first."
+    udevadm settle -t 5 2>/dev/null || true
+    sudo ip link set "$1" address "$2"
+    udevadm settle -t 5 2>/dev/null || true
+    local got; got="$(cat "/sys/class/net/$1/address" 2>/dev/null)"
+    [ "${got,,}" = "${2,,}" ] || die "$1 has MAC $got instead of $2 (something rewrote it, udev .link file?)"
+}
+
 # ---- Host firewall (issues #34, #35) ----
 # On Linux, Radmin's "Another app is blocking the connection" banner is the host
 # firewall dropping inbound traffic on the TAP: peers can ping out but nobody can
