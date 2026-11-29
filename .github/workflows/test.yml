@@ -15,5 +15,6 @@ jobs:
       - name: Install deps
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends iproute2
 
+      # Hosted runners block unprivileged user namespaces, so enter the namespaces as root.
       - name: Packet-filter test
-        run: make test
+        run: make test UNSHARE="sudo unshare -nm"

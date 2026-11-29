@@ -163,8 +163,12 @@ check-build-artifacts:
 
 # Packet-filter test: runs tap_bridge in a throwaway user, network and mount namespace
 # with its own /tmp, so it needs no Wine or sudo and does not touch a running session.
+# CI runners that block unprivileged user namespaces use: make test UNSHARE="sudo unshare -nm"
+UNSHARE = unshare -Urnm
+
 test: $(BUILD)/tap_bridge
-	unshare -Urnm sh -c 'mount -t tmpfs tmpfs /tmp && exec python3 -I tests/filter_bridge_test.py $(BUILD)/tap_bridge'
+	$(UNSHARE) sh -c 'mount -t tmpfs tmpfs /tmp && \
+	    exec python3 -I tests/filter_bridge_test.py $(BUILD)/tap_bridge'
 
 clean:
 	rm -rf $(BUILD)
