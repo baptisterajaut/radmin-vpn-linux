@@ -327,6 +327,8 @@ if [ "$NO_FIREWALL" -eq 1 ]; then
 else
     FW_OPENED="$(firewall_open "$TAP_DEV")"
     [ -z "$FW_OPENED" ] || good "Firewall: inbound on $TAP_DEV accepted ($FW_OPENED) — --no-firewall to skip"
+    OLD_RULES="$(legacy_filter_rules_clear)"
+    [ "${OLD_RULES:-0}" -eq 0 ] || good "Removed $OLD_RULES leftover rvpn-filter iptables rule(s) from an older version"
 fi
 sudo ip maddr add 224.0.2.60 dev "$TAP_DEV" 2>/dev/null || true
 # Minecraft Java "Open to LAN" announces on multicast 224.0.2.60:4445 (TTL=1).

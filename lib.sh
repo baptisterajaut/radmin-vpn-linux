@@ -238,6 +238,24 @@ tap_create() {   # $1 = TAP device, $2 = MAC
     [ "${got,,}" = "${2,,}" ] || die "$1 has MAC $got instead of $2 (something rewrote it, udev .link file?)"
 }
 
+# Older versions of rvpn_filter_ui inserted DROP rules tagged "rvpn-filter" into
+# iptables and never removed them. Delete any that are left. Prints how many it removed.
+legacy_filter_rules_clear() {
+    local chain rules line n=0
+    local -a rule
+    command -v iptables >/dev/null 2>&1 || { echo 0; return 0; }
+    for chain in INPUT OUTPUT FORWARD; do
+        rules=$(sudo iptables -S "$chain" 2>/dev/null | grep -F 'rvpn-filter') || true
+        while read -r line; do
+            [ -n "$line" ] || continue
+            line=${line//\"/}
+            read -ra rule <<<"-D ${line#-A }"
+            sudo iptables "${rule[@]}" 2>/dev/null && n=$((n + 1))
+        done <<<"$rules"
+    done
+    echo "$n"
+}
+
 # ---- Host firewall (issues #34, #35) ----
 # On Linux, Radmin's "Another app is blocking the connection" banner is the host
 # firewall dropping inbound traffic on the TAP: peers can ping out but nobody can

@@ -140,6 +140,9 @@ sudo sysctl -w "net.ipv4.conf.$TAP_DEV.accept_local=1" >/dev/null 2>&1 || true
 sudo ip maddr add 224.0.2.60 dev "$TAP_DEV" 2>/dev/null || true
 good "TAP $TAP_DEV created (MAC=$ADAPTER_MAC)"
 
+OLD_RULES="$(legacy_filter_rules_clear)"
+[ "${OLD_RULES:-0}" -eq 0 ] || good "Removed $OLD_RULES leftover rvpn-filter iptables rule(s) from an older version"
+
 # 6. Start tap_bridge
 say "Starting tap_bridge..."
 pkill -f tap_bridge 2>/dev/null || true
