@@ -869,8 +869,21 @@ static void *outgoing_thread(void *arg)
     pthread_rwlock_wrlock(&g_filter_lock);
     load_filters_internal();
     pthread_rwlock_unlock(&g_filter_lock);
+    struct timespec last_filter_load;
+    clock_gettime(CLOCK_MONOTONIC, &last_filter_load);
 
     while (__atomic_load_n(&running, __ATOMIC_RELAXED)) {
+        /* Reload on a clock, not only when select() times out: steady outbound
+         * traffic never lets it time out, and a new block would not take effect. */
+        struct timespec tnow;
+        clock_gettime(CLOCK_MONOTONIC, &tnow);
+        if (tnow.tv_sec - last_filter_load.tv_sec >= 1) {
+            pthread_rwlock_wrlock(&g_filter_lock);
+            load_filters_internal();
+            pthread_rwlock_unlock(&g_filter_lock);
+            last_filter_load = tnow;
+        }
+
         if (retry_ring_flush() < 0) {
             fprintf(stderr, "tap_bridge: b2d write failed (retry flush)\n");
             __atomic_store_n(&running, 0, __ATOMIC_SEQ_CST);
@@ -889,12 +902,8 @@ static void *outgoing_thread(void *arg)
             __atomic_store_n(&running, 0, __ATOMIC_SEQ_CST);
             break;
         }
-        if (ret == 0) {
-            pthread_rwlock_wrlock(&g_filter_lock);
-            load_filters_internal();
-            pthread_rwlock_unlock(&g_filter_lock);
+        if (ret == 0)
             continue;
-        }
 
         if (!FD_ISSET(g_tap_fd, &rfds))
             continue;

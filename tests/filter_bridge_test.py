@@ -242,6 +242,27 @@ def main():
         write_filters(same_second=True)
         check("same-second rewrite: unblock is picked up", to_host(9999) and to_wine(9999))
 
+        # tap_bridge reloads from the TAP->Wine loop. With outbound traffic that never
+        # pauses for a full second, a change must still be picked up.
+        steady = threading.Event()
+
+        def keep_sending():
+            tx = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+            while not steady.is_set():
+                tx.sendto(b"z", (OTHER_IP, 9998))
+                time.sleep(0.1)
+
+        sender = threading.Thread(target=keep_sending, daemon=True)
+        sender.start()
+        try:
+            write_filters(block_ips_enabled=True, blocked_ips=[PEER_IP])
+            check("steady traffic: block applied", not to_host(9999))
+            write_filters()
+            check("steady traffic: unblock applied", to_host(9999))
+        finally:
+            steady.set()
+            sender.join()
+
         # A symlink where the state file should be must be ignored.
         real = os.path.join(tmpdir, "real.json")
         with open(real, "w") as f:
