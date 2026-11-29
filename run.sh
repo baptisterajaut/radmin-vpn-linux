@@ -124,6 +124,7 @@ fi
 cleanup() {
     echo
     say "Closing Radmin VPN..."
+    [ -z "${RVPN_PIDFILE:-}" ] || rm -f "$RVPN_PIDFILE"
     [ -n "$FILTER_UI_PID" ] && kill "$FILTER_UI_PID" 2>/dev/null || true
     wineserver -k 2>/dev/null || true
     [ -n "$MONITOR_PID" ] && kill "$MONITOR_PID" 2>/dev/null || true
@@ -159,6 +160,9 @@ cleanup() {
     fi
 }
 trap cleanup EXIT
+# AppImage --quit sends SIGTERM here; bash still runs the EXIT trap on it (#44).
+# CBA: only the AppImage sets RVPN_PIDFILE; a source checkout stops with Ctrl+C.
+[ -z "${RVPN_PIDFILE:-}" ] || echo "$$" > "$RVPN_PIDFILE"
 
 say "Radmin VPN for Linux"
 

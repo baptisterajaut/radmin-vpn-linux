@@ -8,3 +8,8 @@ Icon=radmin-vpn
 Terminal=false
 Categories=Network;
 StartupWMClass=RvRvpnGui.exe
+Actions=Quit;
+
+[Desktop Action Quit]
+Name=Quit Radmin VPN
+Exec=AppRun --quit

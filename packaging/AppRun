@@ -9,6 +9,26 @@ APPDIR="$(dirname "$(readlink -f "$0")")"
 DATA_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/radmin-vpn-linux"
 mkdir -p "$DATA_DIR"
 LOG_FILE="$DATA_DIR/run.log"
+PID_FILE="$DATA_DIR/run.pid"   # written by run.sh, for --quit
+
+notify() { command -v notify-send >/dev/null 2>&1 && notify-send -a "Radmin VPN" "Radmin VPN" "$1" 2>/dev/null || true; }
+
+# ---- --quit: stop the running session (#44: some Wayland desktops have no tray) ----
+for a in "$@"; do
+    [ "$a" = "--quit" ] || continue
+    pid="$(cat "$PID_FILE" 2>/dev/null || true)"
+    # A stale file can name a recycled PID: only signal it if it is still run.sh.
+    cmd="$(tr '\0' ' ' 2>/dev/null < "/proc/${pid:-0}/cmdline" || true)"
+    if [ -z "$pid" ] || [[ "$cmd" != *run.sh* ]]; then
+        echo "Radmin VPN is not running."; notify "Not running."; exit 0
+    fi
+    kill -TERM "$pid"   # run.sh's EXIT trap tears the session down, as on Ctrl+C
+    for _ in $(seq 30); do
+        kill -0 "$pid" 2>/dev/null || { echo "Radmin VPN stopped."; notify "Stopped."; exit 0; }
+        sleep 1
+    done
+    echo "Radmin VPN is still stopping, see $LOG_FILE"; notify "Still stopping, see $LOG_FILE"; exit 1
+done
 
 # ---- Askpass: native binary, else synthesize via zenity/kdialog ----
 # Exported so a re-exec below (terminal or hidden pty) reuses it and its EXIT
@@ -40,8 +60,6 @@ if [ -z "${SUDO_ASKPASS:-}" ] && [ -n "${DISPLAY:-${WAYLAND_DISPLAY:-}}" ]; then
         fi
     fi
 fi
-
-notify() { command -v notify-send >/dev/null 2>&1 && notify-send -a "Radmin VPN" "Radmin VPN" "$1" 2>/dev/null || true; }
 
 # Runs $1 (a bash command line) in the first terminal emulator found; returns
 # only when there is none.
@@ -88,7 +106,8 @@ if [ ! -t 1 ] && [ -z "${RADMIN_IN_TERM:-}" ]; then
         SHELL="$(command -v bash)" script -qec "\"$SELF\" $QUOTED_ARGS" /dev/null </dev/null >/dev/null 2>&1 || rc=$?
         case "$rc" in
             0)  exit 0 ;;
-            75) notify "Already running."; exit 0 ;;
+            75)  exit 0 ;;   # already running: the window was brought back
+            143) exit 0 ;;   # stopped by --quit (SIGTERM)
         esac
         notify "Stopped with an error, see $LOG_FILE"
         open_terminal "tail -n 80 $(printf '%q' "$LOG_FILE"); echo; echo '[Radmin VPN stopped with an error (code $rc). Full log: $LOG_FILE. Press enter to close]'; read"
@@ -112,7 +131,14 @@ trap cleanup EXIT
 if command -v flock >/dev/null 2>&1; then
     exec 9>"$DATA_DIR/.lock"
     if ! flock -n 9; then
-        echo "[-] Radmin VPN is already running." >&2
+        # Some Wayland desktops have no tray to reopen the window from (#44). A second
+        # RvRvpnGui in the same prefix brings the running one to the front and exits;
+        # under --no-ui it becomes the session's window (wineserver -k ends it at exit).
+        echo "[*] Radmin VPN is already running — bringing its window to the front." >&2
+        WINEPREFIX="$DATA_DIR/wineprefix" WINEDEBUG=-all \
+            LIBGL_ALWAYS_SOFTWARE=1 GALLIUM_DRIVER=llvmpipe \
+            setsid -f "$APPDIR/wine/bin/wine" "C:\\Program Files (x86)\\Radmin VPN\\RvRvpnGui.exe" \
+            </dev/null >/dev/null 2>&1 || true
         exit 75
     fi
 fi
@@ -134,6 +160,7 @@ export WINESERVER="$APPDIR/wine/bin/wineserver"
 export WINEPREFIX="$DATA_DIR/wineprefix"
 export BUILD_DIR="$APPDIR/usr/lib/radmin-vpn"
 export RADMIN_DATA_DIR="$DATA_DIR"
+export RVPN_PIDFILE="$PID_FILE"
 # Installer URL intentionally not set here: run.sh derives it from the single
 # pinned version in lib.sh (RADMIN_VERSION). Set RADMIN_INSTALLER_URL in the
 # environment to override.

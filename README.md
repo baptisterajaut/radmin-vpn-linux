@@ -28,7 +28,7 @@ chmod +x RadminVPN-Linux-x86_64.AppImage
 
 The first launch opens a terminal, downloads the Radmin installer this project is tested against, installs it and asks for your sudo password (needed for the network adapter). It takes a few minutes. Later launches only ask for the password and open the Radmin window. Closing that window stops the VPN.
 
-If something goes wrong, a terminal opens on the log. You can also start the AppImage from a terminal to always see what it does. Everything it keeps (Wine prefix, adapter MAC, `run.log`) is in `~/.local/share/radmin-vpn-linux/`.
+If something goes wrong, a terminal opens on the log. You can also start the AppImage from a terminal to always see what it does. Starting it again while it runs brings the Radmin window back, for desktops without a tray icon. Everything it keeps (Wine prefix, adapter MAC, `run.log`) is in `~/.local/share/radmin-vpn-linux/`.
 
 Other ways to run it: [from source](docs/building.md), [on NixOS](NIX.md), [on a headless server](docs/headless.md). How it works inside: [docs/architecture.md](docs/architecture.md).
 
@@ -43,6 +43,7 @@ Other ways to run it: [from source](docs/building.md), [on NixOS](NIX.md), [on a
 | `--no-fix-chat` | Don't patch the Qt library that crashes Radmin when a chat message arrives. |
 | `--no-broadcast-routes` | Don't send broadcast and multicast traffic through the VPN (see LAN games below). |
 | `--filter-ui` | Open a small packet-filter window next to Radmin. |
+| `--quit` | Stop the running Radmin VPN (also in the launcher's right-click menu). |
 
 ## Troubleshooting
 
