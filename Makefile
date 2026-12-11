@@ -83,19 +83,28 @@ $(BUILD)/netsh64.exe: src/netsh_wrapper.c | $(BUILD)
 $(BUILD)/drvinst.exe: src/drvinst.c | $(BUILD)
 	$(MINGW32) $(CFLAGS) -o $@ $<
 
-post-build: $(BINS)
+# Stamp file, so strip/UPX only touch binaries rebuilt since the last run ($?):
+# stripping an already UPX-packed binary fails ("has no sections"), which broke
+# every second `make`.
+post-build: $(BUILD)/.post-build
+
+$(BUILD)/.post-build: $(BINS)
 	@echo "[*] Stripping and compressing binaries..."
-	$(STRIP) $(STRIP_FLAGS) $(BUILD)/tap_bridge
-	$(STRIP) $(STRIP_FLAGS) $(BUILD)/rvpn_filter_ui
-	$(STRIP64) $(STRIP_FLAGS) $(BUILD)/rvpnnetmp.sys
-	$(STRIP32) $(STRIP_FLAGS) $(BUILD)/adapter_hook.dll
-	$(STRIP32) $(STRIP_FLAGS) $(BUILD)/rvpn_launcher.exe
-	$(STRIP32) $(STRIP_FLAGS) $(BUILD)/netsh.exe
-	$(STRIP64) $(STRIP_FLAGS) $(BUILD)/netsh64.exe
-	$(STRIP32) $(STRIP_FLAGS) $(BUILD)/drvinst.exe
-	# UPX on the PEs (great on EXE/DLL, less effective on .sys)
-	upx --best $(BUILD)/rvpn_launcher.exe $(BUILD)/netsh.exe $(BUILD)/netsh64.exe $(BUILD)/adapter_hook.dll $(BUILD)/drvinst.exe || true
-	upx --best $(BUILD)/tap_bridge || true
+	@for f in $?; do \
+		case $$f in \
+			*.so) continue ;; \
+			*/rvpnnetmp.sys|*/netsh64.exe) strip="$(STRIP64)" ;; \
+			*.dll|*.exe) strip="$(STRIP32)" ;; \
+			*) strip="$(STRIP)" ;; \
+		esac; \
+		echo "$$strip $(STRIP_FLAGS) $$f"; \
+		$$strip $(STRIP_FLAGS) $$f || exit 1; \
+		case $$f in \
+			*/rvpnnetmp.sys|*/rvpn_filter_ui) ;; \
+			*) upx --best $$f || true ;; \
+		esac; \
+	done
+	@touch $@
 
 $(BUILD):
 	mkdir -p $(BUILD)
